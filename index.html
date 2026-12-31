@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="description" content="CardFX — kho hiệu ứng thẻ bài bằng code canvas, sao chép dán vào game của bạn. / Card effects in pure canvas code: copy, paste, play.">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CardFX — Kho hiệu ứng thẻ bài bằng code / Card Effects in Code</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 28px 20px 60px;
+    background: #fdfcf8; color: #1a1a1a;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    font-size: 19px; line-height: 1.55;
+  }
+  header { max-width: 1180px; margin: 0 auto 8px; }
+  h1 { font-size: 42px; margin: 0 0 6px; letter-spacing: .5px; }
+  h1 .fx { color: #b8860b; }
+  .sub { font-size: 20px; color: #444; margin: 0 0 4px; }
+  .sub-en { font-size: 17px; color: #777; margin: 0 0 18px; }
+  .toolbar { display: flex; gap: 12px; flex-wrap: wrap; margin: 0 0 26px; }
+  button {
+    font-size: 18px; font-family: inherit; cursor: pointer;
+    border: 2px solid #1a1a1a; border-radius: 10px;
+    background: #fff; color: #1a1a1a; padding: 9px 18px;
+    transition: background .15s, color .15s;
+  }
+  button:hover { background: #1a1a1a; color: #fdfcf8; }
+  button.primary { background: #b8860b; border-color: #b8860b; color: #fff; }
+  button.primary:hover { background: #966f08; }
+  .grid {
+    max-width: 1180px; margin: 0 auto;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: 30px 24px;
+  }
+  .cell { text-align: center; }
+  /* ---------- Thẻ bài mẫu / sample card ---------- */
+  .card {
+    position: relative; width: 220px; height: 308px; margin: 0 auto;
+    border-radius: 16px; border: 3px solid #2b2b2b;
+    background: linear-gradient(160deg, #3a3f4a, #191c22);
+    color: #f5f1e6; overflow: hidden;
+    box-shadow: 0 10px 24px rgba(0,0,0,.25);
+    font-size: 15px; text-align: left;
+  }
+  .card .name {
+    padding: 10px 14px 6px; font-size: 19px; font-weight: 700;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .card .cost {
+    background: #2e6fd8; color: #fff; border-radius: 50%;
+    width: 30px; height: 30px; line-height: 30px; text-align: center;
+    font-size: 17px; flex: none;
+  }
+  .card .art { height: 138px; margin: 4px 12px; border-radius: 10px; border: 2px solid rgba(255,255,255,.35); }
+  .card .type { padding: 6px 14px 0; font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; color: #cfc7ae; }
+  .card .text { padding: 4px 14px; font-size: 14.5px; line-height: 1.4; color: #e8e2d0; }
+  .card .stats {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    display: flex; justify-content: space-between; padding: 8px 14px;
+    font-size: 20px; font-weight: 800;
+  }
+  .card .atk { color: #ffb84d; } .card .hp { color: #ff6b6b; }
+  .card canvas.fx {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    pointer-events: none;
+  }
+  .fx-name { font-size: 21px; font-weight: 700; margin: 14px 0 2px; font-family: Consolas, monospace; }
+  .fx-desc { font-size: 16.5px; color: #444; margin: 0 0 2px; }
+  .fx-desc-en { font-size: 15px; color: #888; margin: 0 0 12px; }
+  .cell .btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  .cell button { font-size: 16px; padding: 7px 14px; }
+  .cell button.off { opacity: .55; }
+  .controls { max-width: 250px; margin: 12px auto 0; text-align: left; font-size: 15px; }
+  .controls label { display: flex; align-items: center; gap: 8px; margin: 7px 0; }
+  .controls .lab { flex: 0 0 118px; }
+  .controls input[type="range"] { flex: 1; min-width: 70px; accent-color: #b8860b; }
+  .controls input[type="color"] { width: 52px; height: 34px; padding: 2px; border: 2px solid #1a1a1a; border-radius: 8px; background: #fff; cursor: pointer; }
+  .controls .val { flex: 0 0 44px; text-align: right; font-variant-numeric: tabular-nums; }
+  #copyModal { position: fixed; inset: 0; background: rgba(20,18,12,.55); display: none; align-items: center; justify-content: center; z-index: 20; padding: 18px; }
+  #copyModal.show { display: flex; }
+  #copyModal .box { background: #fdfcf8; color: #1a1a1a; border-radius: 16px; max-width: 640px; width: 100%; padding: 22px; box-shadow: 0 18px 50px rgba(0,0,0,.35); }
+  #copyModal h2 { margin: 0 0 8px; font-size: 24px; }
+  #copyModal textarea { width: 100%; height: 220px; font-family: Consolas, monospace; font-size: 13.5px; padding: 10px; border: 2px solid #1a1a1a; border-radius: 10px; background: #fff; color: #1a1a1a; }
+  footer { max-width: 1180px; margin: 44px auto 0; color: #666; font-size: 16px; }
+  code { background: #f0ead8; padding: 1px 6px; border-radius: 5px; font-size: 15px; }
+  #toast {
+    position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(80px);
+    background: #1a1a1a; color: #fdfcf8; padding: 12px 22px; border-radius: 12px;
+    font-size: 18px; opacity: 0; transition: all .25s; pointer-events: none; z-index: 9;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Card<span class="fx">FX</span></h1>
+  <p class="sub">Kho hiệu ứng thẻ bài bằng code — mỗi hiệu ứng là một hàm nhỏ, xem trực tiếp, bấm <b>Copy code</b> là mang về dán vào game của bạn.</p>
+  <p class="sub-en">Card-game effects in code — every effect is one small function. Watch it live, hit <b>Copy code</b>, paste it into your game. Canvas 2D, no dependencies.</p>
+  <div class="toolbar">
+    <button class="primary" id="playAll">▶ Chạy tất cả / Play all</button>
+    <button id="stopAll">⏸ Dừng tất cả / Stop all</button>
+  </div>
+</header>
+
+<main class="grid" id="grid"></main>
+
+<footer>
+  <p><b>Cách dùng / How to use:</b> mỗi hàm nhận <code>(ctx, w, h, t, opts)</code> — ngữ cảnh canvas 2D, chiều rộng, chiều cao, thời gian tính bằng giây, và tùy chọn <code>{ color, speed, intensity }</code> (màu chính dạng #rrggbb, tốc độ 0.25–2, cường độ 0.25–2). Gọi trong vòng lặp vẽ của bạn, vẽ lên trên thẻ. Code Copy kèm đúng thông số bạn đang chọn. / Each function takes <code>(ctx, w, h, t, opts)</code> — a 2D canvas context, width, height, time in seconds, and options <code>{ color, speed, intensity }</code>. Copied code carries the exact settings you picked.</p>
+  <p>CardFX bản thử đầu tiên · MIT — dùng tự do, kể cả game thương mại. / First prototype · MIT — free to use, commercial games included.</p>
+</footer>
+
+<div id="toast"></div>
+
+<div id="copyModal" role="dialog" aria-modal="true" aria-labelledby="copyModalTitle">
+  <div class="box">
+    <h2 id="copyModalTitle">Chưa chép được tự động / Copy failed</h2>
+    <p>Trình duyệt không cho chép tự động. Bạn bôi đen toàn bộ code dưới đây và chép tay nhé. / Your browser blocked automatic copying. Select all the code below and copy it manually.</p>
+    <textarea id="copyModalText" readonly></textarea>
+    <div class="toolbar" style="margin:14px 0 0">
+      <button class="primary" id="copyModalSelect">Bôi đen tất cả / Select all</button>
+      <button id="copyModalClose">Đóng / Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ================================================================
+   CardFX — 12 hiệu ứng thẻ bài, mỗi hiệu ứng một hàm độc lập.
+   Mỗi hàm chỉ dùng (ctx, w, h, t, opts): dán vào game khác là chạy.
+   opts = { color: "#rrggbb", speed: 0.25–2, intensity: 0.25–2 } (đều tùy chọn).
+   ================================================================ */
+
+// 1. rare-glow — thẻ hiếm phát sáng viền + tia lấp lánh
+function fxRareGlow(ctx, w, h, t, opts) {
+  opts = opts || {};
+  var speed = opts.speed == null ? 1 : opts.speed;
+  var inten = opts.intensity == null ? 1 : opts.intensity;
+  t = t * speed;
+  var col = /^#[0-9a-fA-F]{6}$/.test(opts.color || "") ? opts.color : "#5ab4ff";
+  function rgba(a) { var n = parseInt(col.slice(1), 16); return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")"; }
+  var pulse = 0.55 + 0.45 * Math.sin(t * 3.2);
+  ctx.save();
+  ctx.globalAlpha = Math.max(0.15, Math.min(1, 0.3 + 0.7 * inten));
+  ctx.strokeStyle = rgba(0.35 + 0.6 * pulse);
+  ctx.lineWidth = 4 + 3 * pulse;
+  ctx.shadowColor = rgba(0.95);
+  ctx.shadowBlur = 18 + 22 * pulse;
+  ctx.beginPath();
+  ctx.roundRect(4, 4, w - 8, h - 8, 16);
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  for (var i = 0; i < 26 * inten; i++) {
+    var seed = i * 137.5;
+    var x = (seed % w);
+    var y = h - ((t * 34 + seed * 7) % (h + 20));
+    var tw = 0.35 + 0.65 * Math.abs(Math.sin(t * 4 + i));
+    ctx.fillStyle = rgba(tw);
+    ctx.beginPath();
+    ctx.arc(x, y, 1.6 + 1.6 * tw, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+// 2. legendary-aura — hào quang vàng, tia sáng xoay, hạt bay lên
+function fxLegendaryAura(ctx, w, h, t, opts) {
+  opts = opts || {};
+  var speed = opts.speed == null ? 1 : opts.speed;
+  var inten = opts.intensity == null ? 1 : opts.intensity;
+  t = t * speed;
+  var col = /^#[0-9a-fA-F]{6}$/.test(opts.color || "") ? opts.color : "#ffc83c";
+  function rgba(a) { var n = parseInt(col.slice(1), 16); return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")"; }
+  ctx.save();
+  ctx.globalAlpha = Math.max(0.15, Math.min(1, 0.3 + 0.7 * inten));
+  var cx = w / 2, cy = h / 2;
+  var grad = ctx.createRadialGradient(cx, cy, 10, cx, cy, w * 0.85);
+  grad.addColorStop(0, rgba(0.30));
+  grad.addColorStop(1, rgba(0));
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+  ctx.translate(cx, cy);
+  ctx.rotate(t * 0.35);
+  ctx.fillStyle = rgba(0.16);
+  for (var r = 0; r < 12 * inten; r++) {
+    ctx.rotate(Math.PI / 6);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(w * 0.85, -14);
+    ctx.lineTo(w * 0.85, 14);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+  ctx.save();
+  for (var i = 0; i < 34 * inten; i++) {
+    var seed = i * 89.3;
+    var x = (seed % w) + Math.sin(t * 2 + i) * 6;
+    var y = h - ((t * 52 + seed * 5) % (h + 16));
+    ctx.fillStyle = rgba(0.4 + 0.6 * Math.abs(Math.sin(t * 3 + i * 2)));
+    ctx.beginPath();
+    ctx.arc(x, y, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  var pulse = 0.6 + 0.4 * Math.sin(t * 2.6);
+  ctx.strokeStyle = rgba(pulse);
+  ctx.lineWidth = 5;
+  ctx.shadowColor = rgba(1);
+  ctx.shadowBlur = 26 * pulse;
+  ctx.beginPath();
+  ctx.roundRect(4, 4, w - 8, h - 8, 16);
+  ctx.stroke();
+  ctx.restore();
+}
+
+// 3. burn — lửa cháy từ đáy thẻ, tàn lửa bay, viền ám khói
+function fxBurn(ctx, w, h, t, opts) {
+  opts = opts || {};
+  var speed = opts.speed == null ? 1 : opts.speed;
+  var inten = opts.intensity == null ? 1 : opts.intensity;
+  t = t * speed;
+  var col = /^#[0-9a-fA-F]{6}$/.test(opts.color || "") ? opts.color : "#ff5a00";
+  function rgba(a) { var n = parseInt(col.slice(1), 16); return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")"; }
+  ctx.save();
+  ctx.globalAlpha = Math.max(0.15, Math.min(1, 0.3 + 0.7 * inten));
+  var i, x, fh;
+  for (i = 0; i < 22 * inten; i++) {
+    x = (i + 0.5) * (w / 22);
+    fh = 46 + 40 * Math.abs(Math.sin(t * 6 + i * 1.7)) + 22 * Math.sin(t * 11 + i * 3.1);
+    var g = ctx.createLinearGradient(0, h, 0, h - fh);
+    g.addColorStop(0, rgba(0.85));
+    g.addColorStop(0.55, rgba(0.55));
+    g.addColorStop(1, rgba(0));
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(x - 13, h);
+    ctx.quadraticCurveTo(x + Math.sin(t * 8 + i) * 8, h - fh * 0.6, x, h - fh);
+    ctx.quadraticCurveTo(x - Math.sin(t * 7 + i) * 8, h - fh * 0.6, x + 13, h);
+    ctx.closePath();
+    ctx.fill();
+  }
+  for (i = 0; i < 30 * inten; i++) {
+    var seed = i * 61.7;
+    var ex = (seed % w) + Math.sin(t * 3 + i * 2.4) * 14;
+    var ey = h - ((t * (60 + (seed % 50)) + seed * 9) % (h + 10));
+    ctx.fillStyle = "rgba(255," + (140 + (i % 5) * 20) + ",40," + (0.35 + 0.6 * Math.abs(Math.sin(t * 9 + i))) + ")";
+    ctx.beginPath();
+    ctx.arc(ex, ey, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  var smoke = ctx.createLinearGradient(0, 0, 0, h * 0.45);
+  smoke.addColorStop(0, "rgba(20,12,8,0.45)");
+  smoke.addColorStop(1, "rgba(20,12,8,0)");
+  ctx.fillStyle = smoke;
+  ctx.fillRect(0, 0, w, h * 0.45);
+  ctx.restore();
+}
+
+// 4. freeze — đóng băng: sương giá, tinh thể băng ở góc, tuyết rơi
+function fxFreeze(ctx, w, h, t, opts) {
+  opts = opts || {};
+  var speed = opts.speed == null ? 1 : opts.speed;
+  var inten = opts.intensity == null ? 1 : opts.intensity;
+  t = t * speed;
+  var col = /^#[0-9a-fA-F]{6}$/.test(opts.color || "") ? opts.color : "#a0d7ff";
+  function rgba(a) { var n = parseInt(col.slice(1), 16); return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")"; }
+  ctx.save();
+  ctx.globalAlpha = Math.max(0.15, Math.min(1, 0.3 + 0.7 * inten));
+  var frost = ctx.createRadialGradient(w / 2, h / 2, w * 0.25, w / 2, h / 2, w * 0.95);
+  frost.addColorStop(0, rgba(0.05));
+  frost.addColorStop(1, rgba(0.55));
+  ctx.fillStyle = frost;
+  ctx.fillRect(0, 0, w, h);
+  var corners = [[0, 0, 1, 1], [w, 0, -1, 1], [0, h, 1, -1], [w, h, -1, -1]];
+  ctx.strokeStyle = rgba(0.9);
+  ctx.lineCap = "round";
+  for (var c = 0; c < 4; c++) {
+    var cx0 = corners[c][0], cy0 = corners[c][1], sx = corners[c][2], sy = corners[c][3];
+    for (var b = 0; b < 7 * inten; b++) {
+      var ang = (b / 6) * Math.PI * 0.5;
+      var len = 34 + 30 * Math.abs(Math.sin(b * 2.3 + c));
+      var ex = cx0 + sx * Math.cos(ang) * len;
+      var ey = cy0 + sy * Math.sin(ang) * len;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(cx0, cy0); ctx.lineTo(ex, ey); ctx.stroke();
+      ctx.lineWidth = 1.4;
+      var mx = cx0 + sx * Math.cos(ang) * len * 0.55;
+      var my = cy0 + sy * Math.sin(ang) * len * 0.55;
+      ctx.beginPath(); ctx.moveTo(mx, my);
+      ctx.lineTo(mx + sx * 12, my + sy * 4); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(mx, my);
+      ctx.lineTo(mx + sx * 4, my + sy * 12); ctx.stroke();
+    }
+  }
+  for (var i = 0; i < 36 * inten; i++) {
+    var seed = i * 47.9;
+    var x = ((seed % w) + t * 12 * Math.sin(i)) % w;
+    var y = (t * (26 + (seed % 30)) + seed * 11) % (h + 8);
+    ctx.fillStyle = "rgba(255,255,255," + (0.4 + 0.55 * Math.abs(Math.sin(t * 2 + i))) + ")";
+    ctx.beginPath();
+    ctx.arc((x + w) % w, y, 1.7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.strokeStyle = rgba(0.85);
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.roundRect(3, 3, w - 6, h - 6, 16);
+  ctx.stroke();
+  ctx.restore();
+}
+
+// 5. lightning-strike — sét đánh xuống thẻ theo nhịp, chớp sáng
+function fxLightningStrike(ctx, w, h, t, opts) {
+  opts = opts || {};
+  var speed = opts.speed == null ? 1 : opts.speed;
+  var inten = opts.intensity == null ? 1 : opts.intensity;
+  t = t * speed;
+  var col = /^#[0-9a-fA-F]{6}$/.test(opts.color || "") ? opts.color : "#ffe97a";
+  function rgba(a) { var n = parseInt(col.slice(1), 16); return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")"; }
+  ctx.save();
+  ctx.globalAlpha = Math.max(0.15, Math.min(1, 0.3 + 0.7 * inten));
+  var cycle = t % 1.6;
+  if (cycle < 0.34) {
+    var k = 1 - cycle / 0.34;
+    ctx.fillStyle = rgba(0.34 * k);
+    ctx.fillRect(0, 0, w, h);
+    var strike = Math.floor(t / 1.6);
+    var x = w * (0.3 + 0.4 * ((strike * 37 % 10) / 10));
+    var y = 0;
+    ctx.strokeStyle = rgba(k);
+    ctx.lineWidth = 3.4;
+    ctx.shadowColor = rgba(1);
+    ctx.shadowBlur = 18;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    var seg = 9;
+    for (var i = 1; i <= seg; i++) {
+      var jitter = Math.sin(strike * 91 + i * 47) * 20;
+      ctx.lineTo(x + jitter * (i / seg), (h * 0.92) * (i / seg));
+    }
+    ctx.stroke();
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = "rgba(255,255,255," + k + ")";
+    ctx.stroke();
+    var bx = x + Math.sin(strike * 91 + seg * 47) * 20;
+    var burst = ctx.createRadialGradient(bx, h * 0.92, 2, bx, h * 0.92, 70 * (1 - k) + 18);
+    burst.addColorStop(0, rgba(0.8 * k));
+    burst.addColorStop(1, rgba(0));
+    ctx.fillStyle = burst;
+    ctx.fillRect(0, 0, w, h);
+  }
+  ctx.restore();
+}
+
+// 6. heal-sparkle — hồi máu: dấu cộng xanh bay lên, lấp lánh
+function fxHealSparkle(ctx, w, h, t, opts) {
+  opts = opts || {};
+  var speed = opts.speed == null ? 1 : opts.speed;
+  var inten = opts.intensity == null ? 1 : opts.intensity;
+  t = t * speed;
+  var col = /^#[0-9a-fA-F]{6}$/.test(opts.color || "") ? opts.color : "#5aff96";
+  function rgba(a) { var n = parseInt(col.slice(1), 16); return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")"; }
+  ctx.save();
+  ctx.globalAlpha = Math.max(0.15, Math.min(1, 0.3 + 0.7 * inten));
+  var glow = ctx.createRadialGradient(w / 2, h * 0.75, 8, w / 2, h * 0.75, w * 0.9);
+  glow.addColorStop(0, rgba(0.28));
+  glow.addColorStop(1, rgba(0));
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, w, h);
+  for (var i = 0; i < 14 * inten; i++) {
+    var seed = i * 73.3;
+    var prog = ((t * 0.32 + (seed % 100) / 100) % 1);
+    var x = (seed % (w - 40)) + 20 + Math.sin(t * 2.4 + i * 2) * 8;
+    var y = h - prog * (h * 0.92);
+    var s = 6 + 6 * Math.sin(prog * Math.PI);
+    var a = Math.sin(prog * Math.PI);
+    ctx.fillStyle = rgba(0.9 * a);
+    ctx.shadowColor = rgba(0.9);
+    ctx.shadowBlur = 10;
+    ctx.fillRect(x - s / 3, y - s, (s * 2) / 3, s * 2);
+    ctx.fillRect(x - s, y - s / 3, s * 2, (s * 2) / 3);
+  }
+  ctx.shadowBlur = 0;
+  for (var j = 0; j < 22 * inten; j++) {
+    var sd = j * 53.1;
+    var sx2 = sd % w;
+    var sy2 = h - ((t * 40 + sd * 6) % (h + 12));
+    ctx.fillStyle = rgba(0.3 + 0.65 * Math.abs(Math.sin(t * 5 + j * 1.8)));
+    ctx.beginPath();
+    ctx.arc(sx2, sy2, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+// 7. poison-drip — độc: bong bóng tím nổi, giọt độc chảy xuống
+function fxPoisonDrip(ctx, w, h, t, opts) {
+  opts = opts || {};
+  var speed = opts.speed == null ? 1 : opts.speed;
+  var inten = opts.intensity == null ? 1 : opts.intensity;
+  t = t * speed;
+  var col = /^#[0-9a-fA-F]{6}$/.test(opts.color || "") ? opts.color : "#9646dc";
+  function rgba(a) { var n = parseInt(col.slice(1), 16); return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")"; }
+  ctx.save();
+  ctx.globalAlpha = Math.max(0.15, Math.min(1, 0.3 + 0.7 * inten));
+  var murk = ctx.createLinearGradient(0, h * 0.4, 0, h);
+  murk.addColorStop(0, rgba(0));
+  murk.addColorStop(1, rgba(0.42));
+  ctx.fillStyle = murk;
+  ctx.fillRect(0, 0, w, h);
+  var i, seed, prog, x, y, r;
+  for (i = 0; i < 18 * inten; i++) {
+    seed = i * 67.7;
+    prog = (t * 0.22 + (seed % 100) / 100) % 1;
+    x = (seed % (w - 30)) + 15 + Math.sin(t * 3 + i * 2.2) * 7;
+    y = h - prog * h * 0.85;
+    r = 3 + 6 * prog;
+    ctx.strokeStyle = rgba(0.75 * Math.sin(prog * Math.PI));
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = rgba(0.5 * Math.sin(prog * Math.PI));
+    ctx.beginPath();
+    ctx.arc(x - r * 0.35, y - r * 0.35, r * 0.28, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (i = 0; i < 6 * inten; i++) {
+    seed = i * 101.3;
+    prog = (t * 0.3 + (seed % 100) / 100) % 1;
+    x = (seed % (w - 36)) + 18;
+    y = prog * h * 0.9;
+    ctx.fillStyle = rgba(0.85 * Math.sin(prog * Math.PI));
+    ctx.beginPath();
+    ctx.moveTo(x, y + 13);
+    ctx.quadraticCurveTo(x - 6, y + 2, x - 4, y - 6);
+    ctx.quadraticCurveTo(x, y - 12, x + 4, y - 6);
+    ctx.quadraticCurveTo(x + 6, y + 2, x, y + 13);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+// 8. shield-up — khiên năng lượng lục giác bao thẻ, nhịp đập
+function fxShieldUp(ctx, w, h, t, opts) {
+  opts = opts || {};
+  var speed = opts.speed == null ? 1 : opts.speed;
+  var inten = opts.intensity == null ? 1 : opts.intensity;
+  t = t * speed;
+  var col = /^#[0-9a-fA-F]{6}$/.test(opts.color || "") ? opts.color : "#50c8ff";
+  function rgba(a) { var n = parseInt(col.slice(1), 16); return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")"; }
+  ctx.save();
+  ctx.globalAlpha = Math.max(0.15, Math.min(1, 0.3 + 0.7 * inten));
+  var cx = w / 2, cy = h / 2;
+  var pulse = 0.5 + 0.5 * Math.sin(t * 2.8);
+  var rx = w * 0.47 + pulse * 4, ry = h * 0.485 + pulse * 4;
+  function hexPath(scale) {
+    ctx.beginPath();
+    for (var i = 0; i < 6 * inten; i++) {
+      var a = Math.PI / 6 + i * Math.PI / 3;
+      var px = cx + Math.cos(a) * rx * scale;
+      var py = cy + Math.sin(a) * ry * scale;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  }
+  hexPath(1);
+  ctx.fillStyle = rgba(0.07 + 0.06 * pulse);
+  ctx.fill();
+  ctx.strokeStyle = rgba(0.55 + 0.45 * pulse);
+  ctx.lineWidth = 3.4;
+  ctx.shadowColor = rgba(1);
+  ctx.shadowBlur = 16 + 14 * pulse;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  hexPath(0.9);
+  ctx.strokeStyle = rgba(0.35);
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+  var sweep = (t * 0.55) % 1;
+  var sy = sweep * h;
+  var g = ctx.createLinearGradient(0, sy - 26, 0, sy + 26);
+  g.addColorStop(0, rgba(0));
+  g.addColorStop(0.5, rgba(0.30));
+  g.addColorStop(1, rgba(0));
+  ctx.save();
+  hexPath(1);
+  ctx.clip();
+  ctx.fillStyle = g;
+  ctx.fillRect(0, sy - 26, w, 52);
+  ctx.restore();
+  ctx.restore();
+}
+
+// 9. card-flip — lật thẻ: mặt sau hoa văn, mặt trước sáng
+function fxCardFlip(ctx, w, h, t, opts) {
+  opts = opts || {};
+  var speed = opts.speed == null ? 1 : opts.speed;
+  var inten = opts.intensity == null ? 1 : opts.intensity;
+  t = t * speed;
+  var col = /^#[0-9a-fA-F]{6}$/.test(opts.color || "") ? opts.color : "#b8860b";
+  function rgba(a) { var n = parseInt(col.slice(1), 16); return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")"; }
+  ctx.save();
+  ctx.globalAlpha = Math.max(0.15, Math.min(1, 0.3 + 0.7 * inten));
+  var phase = (t % 2.4) / 2.4;
+  var ang = phase * Math.PI * 2;
+  var sx = Math.cos(ang);
+  var lift = Math.abs(Math.sin(ang)) * 10;
+  ctx.translate(w / 2, h / 2 - lift);
+  ctx.scale(Math.max(0.04, Math.abs(sx)), 1);
+  var cw = w - 10, ch = h - 10;
+  var back = sx < 0;
+  var g = ctx.createLinearGradient(-cw / 2, -ch / 2, cw / 2, ch / 2);
+  if (back) { g.addColorStop(0, "#4a2d82"); g.addColorStop(1, "#22123f"); }
+  else { g.addColorStop(0, "#fdf6dd"); g.addColorStop(1, "#e8d9a8"); }
+  ctx.fillStyle = g;
+  ctx.shadowColor = "rgba(0,0,0,0.45)";
+  ctx.shadowBlur = 18;
+  ctx.beginPath();
+  ctx.roundRect(-cw / 2, -ch / 2, cw, ch, 16);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = back ? "#c9a8ff" : col;
+  ctx.lineWidth = 3.5;
+  ctx.stroke();
+  if (back) {
+    ctx.strokeStyle = rgba(0.55);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 46, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, 32, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = "#e6d5ff";
+    ctx.font = "bold 44px Georgia, serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("✦", 0, 2);
+    for (var i = 0; i < 8 * inten; i++) {
+      var a = i * Math.PI / 4 + t * 0.6;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * 62, Math.sin(a) * 62, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else {
+    ctx.fillStyle = col;
+    ctx.font = "bold 30px Georgia, serif";
+    ctx.textAlign = "center";
+    ctx.fillText("★ ★ ★", 0, -ch / 2 + 52);
+    ctx.font = "bold 21px Georgia, serif";
+    ctx.fillText("REVEAL!", 0, 6);
+    ctx.font = "17px Georgia, serif";
+    ctx.fillText("mở thẻ / revealed", 0, 36);
+  }
+  ctx.restore();
+}
+
+// 10. summon-portal — cổng triệu hồi xoáy, hạt hút vào tâm
+function fxSummonPortal(ctx, w, h, t, opts) {
+  opts = opts || {};
+  var speed = opts.speed == null ? 1 : opts.speed;
+  var inten = opts.intensity == null ? 1 : opts.intensity;
+  t = t * speed;
+  var col = /^#[0-9a-fA-F]{6}$/.test(opts.color || "") ? opts.color : "#be6eff";
+  function rgba(a) { var n = parseInt(col.slice(1), 16); return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")"; }
+  ctx.save();
+  ctx.globalAlpha = Math.max(0.15, Math.min(1, 0.3 + 0.7 * inten));
+  var cx = w / 2, cy = h * 0.46;
+  var i, a, r, x, y;
+  var core = ctx.createRadialGradient(cx, cy, 4, cx, cy, 86);
+  core.addColorStop(0, "rgba(255,240,255,0.95)");
+  core.addColorStop(0.35, rgba(0.75));
+  core.addColorStop(1, rgba(0));
+  ctx.fillStyle = core;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, 88, 112, 0, 0, Math.PI * 2);
+  ctx.fill();
+  for (var ring = 0; ring < 3; ring++) {
+    ctx.strokeStyle = rgba(0.75 - ring * 0.2);
+    ctx.lineWidth = 3 - ring * 0.7;
+    ctx.setLineDash([16, 11]);
+    ctx.lineDashOffset = -t * (60 + ring * 36) * (ring % 2 ? -1 : 1);
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, 46 + ring * 20, 60 + ring * 26, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  for (i = 0; i < 42 * inten; i++) {
+    var seed = i * 83.9;
+    var prog = (t * 0.5 + (seed % 100) / 100) % 1;
+    a = seed + prog * Math.PI * 4.5;
+    r = (1 - prog) * 105 + 8;
+    x = cx + Math.cos(a) * r * 0.82;
+    y = cy + Math.sin(a) * r * 1.08;
+    ctx.fillStyle = rgba(0.25 + 0.75 * prog);
+    ctx.beginPath();
+    ctx.arc(x, y, 1.4 + 2.4 * prog, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+// 11. damage-shake — thẻ rung, chớp đỏ, số sát thương bay lên
+function fxDamageShake(ctx, w, h, t, opts) {
+  opts = opts || {};
+  var speed = opts.speed == null ? 1 : opts.speed;
+  var inten = opts.intensity == null ? 1 : opts.intensity;
+  t = t * speed;
+  var col = /^#[0-9a-fA-F]{6}$/.test(opts.color || "") ? opts.color : "#ff3c32";
+  function rgba(a) { var n = parseInt(col.slice(1), 16); return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")"; }
+  ctx.save();
+  ctx.globalAlpha = Math.max(0.15, Math.min(1, 0.3 + 0.7 * inten));
+  var cycle = t % 1.5;
+  if (cycle < 0.85) {
+    var k = cycle / 0.85;
+    var amp = 9 * (1 - k);
+    var dx = Math.sin(cycle * 90) * amp;
+    var dy = Math.cos(cycle * 74) * amp * 0.6;
+    ctx.translate(dx, dy);
+    ctx.strokeStyle = rgba(0.9 * (1 - k));
+    ctx.lineWidth = 6;
+    ctx.shadowColor = rgba(1);
+    ctx.shadowBlur = 22 * (1 - k);
+    ctx.beginPath();
+    ctx.roundRect(4, 4, w - 8, h - 8, 16);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    if (cycle < 0.18) {
+      ctx.fillStyle = rgba(0.30 * (1 - cycle / 0.18));
+      ctx.fillRect(0, 0, w, h);
+    }
+    var rise = k * 92;
+    var scale = 1 + 0.55 * Math.max(0, 1 - k * 3.2);
+    ctx.translate(w / 2, h * 0.52 - rise);
+    ctx.scale(scale, scale);
+    ctx.font = "900 52px Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = "rgba(60,0,0," + (1 - k * 0.75) + ")";
+    ctx.strokeText("-25", 0, 0);
+    ctx.fillStyle = rgba(1 - k * 0.75);
+    ctx.fillText("-25", 0, 0);
+  }
+  ctx.restore();
+}
+
+// 12. level-up — cột sáng dựng đứng, sao bay, chữ LEVEL UP
+function fxLevelUp(ctx, w, h, t, opts) {
+  opts = opts || {};
+  var speed = opts.speed == null ? 1 : opts.speed;
+  var inten = opts.intensity == null ? 1 : opts.intensity;
+  t = t * speed;
+  var col = /^#[0-9a-fA-F]{6}$/.test(opts.color || "") ? opts.color : "#ffd75a";
+  function rgba(a) { var n = parseInt(col.slice(1), 16); return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")"; }
+  ctx.save();
+  ctx.globalAlpha = Math.max(0.15, Math.min(1, 0.3 + 0.7 * inten));
+  var cycle = (t % 2.2) / 2.2;
+  var beamA = Math.sin(Math.min(1, cycle * 1.6) * Math.PI);
+  var g = ctx.createLinearGradient(w * 0.22, 0, w * 0.78, 0);
+  g.addColorStop(0, rgba(0));
+  g.addColorStop(0.5, rgba(0.55 * beamA));
+  g.addColorStop(1, rgba(0));
+  ctx.fillStyle = g;
+  ctx.fillRect(w * 0.22, 0, w * 0.56, h);
+  var i, seed, prog, x, y;
+  for (i = 0; i < 26 * inten; i++) {
+    seed = i * 97.7;
+    prog = (t * 0.45 + (seed % 100) / 100) % 1;
+    x = w / 2 + Math.sin(seed) * w * 0.34 + Math.sin(t * 3 + i) * 6;
+    y = h - prog * h;
+    var s = 4 + 5 * Math.sin(prog * Math.PI);
+    ctx.fillStyle = rgba(0.9 * Math.sin(prog * Math.PI));
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(t * 2.4 + i);
+    ctx.beginPath();
+    for (var p = 0; p < 10; p++) {
+      var rr = p % 2 ? s * 0.45 : s;
+      var aa = p * Math.PI / 5 - Math.PI / 2;
+      if (p === 0) ctx.moveTo(Math.cos(aa) * rr, Math.sin(aa) * rr);
+      else ctx.lineTo(Math.cos(aa) * rr, Math.sin(aa) * rr);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+  if (cycle < 0.8) {
+    var pop = Math.min(1, cycle * 4);
+    var scale = 0.6 + 0.4 * pop + 0.06 * Math.sin(t * 6);
+    ctx.translate(w / 2, h * 0.3 - cycle * 34);
+    ctx.scale(scale, scale);
+    ctx.font = "900 34px Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = "rgba(90,55,0," + (1 - cycle / 0.8) + ")";
+    ctx.strokeText("LEVEL UP!", 0, 0);
+    ctx.fillStyle = rgba(1 - cycle / 0.8);
+    ctx.fillText("LEVEL UP!", 0, 0);
+  }
+  ctx.restore();
+}
+
+/* ---------- Danh mục hiệu ứng / effect registry ---------- */
+var EFFECTS = [
+  { id: "rare-glow", color: "#5ab4ff",        fn: fxRareGlow,        vi: "Thẻ hiếm phát sáng viền xanh, tia lấp lánh bay lên.", en: "Rare card rim glow with rising sparkles." },
+  { id: "legendary-aura", color: "#ffc83c",   fn: fxLegendaryAura,   vi: "Hào quang vàng huyền thoại, tia sáng xoay, hạt vàng.", en: "Golden legendary aura, rotating rays, gold motes." },
+  { id: "burn", color: "#ff5a00",             fn: fxBurn,            vi: "Lửa cháy từ đáy thẻ, tàn lửa và khói ám.", en: "Flames licking up the card, embers and smoke." },
+  { id: "freeze", color: "#a0d7ff",           fn: fxFreeze,          vi: "Đóng băng: sương giá, tinh thể băng, tuyết rơi.", en: "Frozen over: frost, ice crystals, falling snow." },
+  { id: "lightning-strike", color: "#ffe97a", fn: fxLightningStrike, vi: "Sét đánh xuống thẻ theo nhịp kèm chớp sáng.", en: "A lightning bolt strikes the card on a beat." },
+  { id: "heal-sparkle", color: "#5aff96",     fn: fxHealSparkle,     vi: "Hồi máu: dấu cộng xanh bay lên, lấp lánh.", en: "Healing: green crosses float up with sparkles." },
+  { id: "poison-drip", color: "#9646dc",      fn: fxPoisonDrip,      vi: "Trúng độc: bong bóng tím nổi, giọt độc chảy.", en: "Poisoned: purple bubbles and dripping venom." },
+  { id: "shield-up", color: "#50c8ff",        fn: fxShieldUp,        vi: "Khiên năng lượng lục giác bao quanh thẻ.", en: "A hexagonal energy shield wraps the card." },
+  { id: "card-flip", color: "#b8860b",        fn: fxCardFlip,        vi: "Lật thẻ mở bài: mặt sau hoa văn, mặt trước sáng.", en: "Card flip reveal: patterned back, bright face." },
+  { id: "summon-portal", color: "#be6eff",    fn: fxSummonPortal,    vi: "Cổng triệu hồi xoáy, hạt sáng hút vào tâm.", en: "A swirling summon portal pulling light inward." },
+  { id: "damage-shake", color: "#ff3c32",     fn: fxDamageShake,     vi: "Ăn đòn: thẻ rung, chớp đỏ, số sát thương bay.", en: "Taking a hit: shake, red flash, damage number." },
+  { id: "level-up", color: "#ffd75a",         fn: fxLevelUp,        vi: "Lên cấp: cột sáng dựng đứng, sao bay, chữ hiện.", en: "Level up: pillar of light, stars, banner text." }
+];
+
+/* ---------- Thẻ mẫu trung tính / neutral sample cards ---------- */
+var SAMPLES = [
+  { name: "Sky Knight",   cost: 4, type: "Hiệp sĩ · Knight",   text: "Khi ra sân, rút 1 lá. / On play, draw a card.", atk: 4, hp: 5, art: "linear-gradient(150deg,#7db4e8,#2e4a7a)" },
+  { name: "Ember Dragon", cost: 7, type: "Rồng · Dragon",      text: "Hơi thở lửa: 2 sát thương mọi địch. / Fire breath: 2 to all foes.", atk: 7, hp: 6, art: "linear-gradient(150deg,#ffb84d,#8a2b12)" },
+  { name: "Frost Warden", cost: 5, type: "Hộ vệ · Warden",    text: "Đóng băng kẻ tấn công. / Freeze the attacker.", atk: 3, hp: 8, art: "linear-gradient(150deg,#cfeeff,#4a7a9e)" },
+  { name: "Storm Caller", cost: 6, type: "Pháp sư · Mage",    text: "Sét: 5 sát thương một mục tiêu. / Bolt: 5 to one target.", atk: 5, hp: 4, art: "linear-gradient(150deg,#8f9fe8,#2c2a5e)" },
+  { name: "Meadow Cleric",cost: 3, type: "Tu sĩ · Cleric",    text: "Hồi 4 máu cho một đồng minh. / Heal an ally for 4.", atk: 2, hp: 5, art: "linear-gradient(150deg,#a8e6a1,#2f6e3a)" },
+  { name: "Venom Rogue",  cost: 4, type: "Sát thủ · Rogue",   text: "Độc: địch mất 1 máu mỗi lượt. / Poison: foe loses 1 each turn.", atk: 5, hp: 3, art: "linear-gradient(150deg,#c39ae8,#3d1a5e)" },
+  { name: "Aegis Golem",  cost: 6, type: "Golem · Construct", text: "Khiên hấp thụ 6 sát thương. / Shield absorbs 6 damage.", atk: 4, hp: 9, art: "linear-gradient(150deg,#9adbe8,#27536b)" },
+  { name: "Mystery Card", cost: 2, type: "Bí ẩn · Mystery",   text: "Lật lên mới biết. / Flip to reveal.", atk: 3, hp: 3, art: "linear-gradient(150deg,#5e4a9e,#1d1438)" },
+  { name: "Void Herald",  cost: 8, type: "Sứ giả · Herald",   text: "Triệu hồi một quái vật ngẫu nhiên. / Summon a random monster.", atk: 6, hp: 7, art: "linear-gradient(150deg,#b07fe8,#2a1052)" },
+  { name: "Brave Squire", cost: 2, type: "Cận vệ · Squire",   text: "Chịu đòn thay đồng minh. / Takes hits for allies.", atk: 2, hp: 6, art: "linear-gradient(150deg,#e8d29a,#7a5a27)" },
+  { name: "Star Pupil",   cost: 3, type: "Học trò · Pupil",   text: "Mỗi lượt mạnh thêm +1/+1. / Grows +1/+1 each turn.", atk: 3, hp: 4, art: "linear-gradient(150deg,#ffe9a8,#9e7a2e)" },
+  { name: "Golden Phoenix",cost: 9,type: "Phượng · Phoenix",  text: "Hồi sinh một lần khi gục. / Revives once when slain.", atk: 8, hp: 8, art: "linear-gradient(150deg,#ffd76e,#9e4a12)" }
+];
+
+/* ---------- Dựng gallery / build the gallery ---------- */
+var grid = document.getElementById("grid");
+var cells = [];
+
+/* Chỉ vẽ thẻ đang trên màn hình / only animate on-screen cards */
+var observer = null;
+if ("IntersectionObserver" in window) {
+  observer = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      var st = entry.target._cardfxState;
+      if (st) st.visible = entry.isIntersecting;
+    });
+  }, { threshold: 0.01 });
+}
+
+EFFECTS.forEach(function (fx, i) {
+  var s = SAMPLES[i % SAMPLES.length];
+  var cell = document.createElement("div");
+  cell.className = "cell";
+  cell.innerHTML =
+    '<div class="card">' +
+      '<div class="name"><span>' + s.name + '</span><span class="cost">' + s.cost + '</span></div>' +
+      '<div class="art" style="background:' + s.art + '"></div>' +
+      '<div class="type">' + s.type + '</div>' +
+      '<div class="text">' + s.text + '</div>' +
+      '<div class="stats"><span class="atk">⚔ ' + s.atk + '</span><span class="hp">♥ ' + s.hp + '</span></div>' +
+      '<canvas class="fx" width="220" height="308"></canvas>' +
+    '</div>' +
+    '<div class="fx-name">' + fx.id + '</div>' +
+    '<p class="fx-desc">' + fx.vi + '</p>' +
+    '<p class="fx-desc-en">' + fx.en + '</p>' +
+    '<div class="btns">' +
+      '<button class="toggle">⏸ Tắt / Off</button>' +
+      '<button class="copy">⧉ Copy code</button>' +
+    '</div>' +
+    '<div class="controls">' +
+      '<label><span class="lab">Màu / Color</span><input type="color" class="ctl-color" value="' + fx.color + '"><span class="val ctl-color-val">' + fx.color + '</span></label>' +
+      '<label><span class="lab">Tốc độ / Speed</span><input type="range" class="ctl-speed" min="0.25" max="2" step="0.05" value="1"><span class="val ctl-speed-val">1.00×</span></label>' +
+      '<label><span class="lab">Cường độ / Intensity</span><input type="range" class="ctl-intensity" min="0.25" max="2" step="0.05" value="1"><span class="val ctl-intensity-val">1.00×</span></label>' +
+    '</div>';
+  grid.appendChild(cell);
+
+  var canvas = cell.querySelector("canvas.fx");
+  var state = {
+    fx: fx, ctx: canvas.getContext("2d"), w: canvas.width, h: canvas.height,
+    on: true, visible: true, time: 0,
+    opts: { color: fx.color, speed: 1, intensity: 1 }
+  };
+  cell._cardfxState = state;
+  cells.push(state);
+  if (observer) observer.observe(cell);
+
+  var colorInput = cell.querySelector(".ctl-color");
+  var colorVal = cell.querySelector(".ctl-color-val");
+  colorInput.addEventListener("input", function () {
+    state.opts.color = colorInput.value;
+    colorVal.textContent = colorInput.value;
+  });
+  function bindRange(sel, valSel, key) {
+    var input = cell.querySelector(sel);
+    var val = cell.querySelector(valSel);
+    input.addEventListener("input", function () {
+      state.opts[key] = parseFloat(input.value);
+      val.textContent = state.opts[key].toFixed(2) + "×";
+    });
+  }
+  bindRange(".ctl-speed", ".ctl-speed-val", "speed");
+  bindRange(".ctl-intensity", ".ctl-intensity-val", "intensity");
+
+  var toggleBtn = cell.querySelector(".toggle");
+  toggleBtn.addEventListener("click", function () {
+    state.on = !state.on;
+    toggleBtn.textContent = state.on ? "⏸ Tắt / Off" : "▶ Bật / On";
+    toggleBtn.classList.toggle("off", !state.on);
+    if (!state.on) state.ctx.clearRect(0, 0, state.w, state.h);
+  });
+
+  cell.querySelector(".copy").addEventListener("click", function () {
+    var optsJson = JSON.stringify(state.opts);
+    var code =
+      "// CardFX — " + fx.id + " (" + fx.en + ")\n" +
+      "// Dùng / usage: " + fx.fn.name + "(ctx, cardWidth, cardHeight, timeInSeconds, " + optsJson + ")\n" +
+      "// opts: color = màu chính #rrggbb, speed = tốc độ, intensity = cường độ\n" +
+      fx.fn.toString() + "\n";
+    copyText(code, fx.id);
+  });
+});
+
+function copyText(text, label) {
+  function success() { toast("Đã chép code " + label + " ✓ / Copied " + label); }
+  function fail() {
+    toast("Chưa chép được — chép tay trong hộp hiện ra nhé / Copy failed, use the box");
+    showCopyModal(text);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(success, function () {
+      if (fallbackCopy(text)) success(); else fail();
+    });
+  } else if (fallbackCopy(text)) {
+    success();
+  } else {
+    fail();
+  }
+}
+function fallbackCopy(text) {
+  var ta = document.createElement("textarea");
+  ta.value = text;
+  ta.setAttribute("readonly", "");
+  ta.style.position = "fixed";
+  ta.style.top = "0";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.focus();
+  ta.select();
+  ta.setSelectionRange(0, text.length);
+  var ok = false;
+  try { ok = document.execCommand("copy") === true; } catch (e) { ok = false; }
+  document.body.removeChild(ta);
+  return ok;
+}
+var copyModal = document.getElementById("copyModal");
+var copyModalText = document.getElementById("copyModalText");
+function showCopyModal(text) {
+  copyModalText.value = text;
+  copyModal.classList.add("show");
+  copyModalText.focus();
+  copyModalText.select();
+}
+document.getElementById("copyModalSelect").addEventListener("click", function () {
+  copyModalText.focus();
+  copyModalText.select();
+  copyModalText.setSelectionRange(0, copyModalText.value.length);
+});
+document.getElementById("copyModalClose").addEventListener("click", function () {
+  copyModal.classList.remove("show");
+});
+copyModal.addEventListener("click", function (e) {
+  if (e.target === copyModal) copyModal.classList.remove("show");
+});
+
+var toastEl = document.getElementById("toast");
+var toastTimer = null;
+function toast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, 2200);
+}
+
+function setAll(on) {
+  cells.forEach(function (state, i) {
+    state.on = on;
+    if (!on) state.ctx.clearRect(0, 0, state.w, state.h);
+    var btn = grid.children[i].querySelector(".toggle");
+    btn.textContent = on ? "⏸ Tắt / Off" : "▶ Bật / On";
+    btn.classList.toggle("off", !on);
+  });
+}
+document.getElementById("playAll").addEventListener("click", function () { setAll(true); });
+document.getElementById("stopAll").addEventListener("click", function () { setAll(false); });
+
+/* ---------- Vòng lặp vẽ / render loop ----------
+   Mỗi thẻ giữ đồng hồ riêng: ngoài màn hình thì đồng hồ đứng yên,
+   quay lại chạy tiếp đúng chỗ cũ, không nhảy cóc. */
+var lastNow = performance.now();
+function frame(now) {
+  var dt = Math.min(0.1, Math.max(0, (now - lastNow) / 1000));
+  lastNow = now;
+  for (var i = 0; i < cells.length; i++) {
+    var c = cells[i];
+    if (!c.on || !c.visible) continue;
+    c.time += dt;
+    c.ctx.clearRect(0, 0, c.w, c.h);
+    c.fx.fn(c.ctx, c.w, c.h, c.time, c.opts);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
